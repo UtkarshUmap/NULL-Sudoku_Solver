@@ -8,6 +8,7 @@ __pycache__/
 venv/
 env/
 ENV/
+.venv-1
 
 # Python packaging/build artifacts
 build/
