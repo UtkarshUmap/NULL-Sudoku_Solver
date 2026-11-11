@@ -1,10 +1,37 @@
-# Sudoku Solver
+# Sudoku Studio
 
-Sudoku Studio is a desktop Sudoku solver with a polished Tkinter interface. Enter your own clues, load the example, or generate a randomized puzzle with a unique solution.
+Sudoku Studio is an AI-powered Sudoku application for entering, solving, and generating 9×9 puzzles. It provides both a desktop interface and a browser-based interface, using the same Python solver underneath.
 
-## Project Team
+## What the project does
 
-**Team name:** NULL
+- Lets users enter their own Sudoku clues, load an example, or generate a random puzzle.
+- Checks the starting grid and rejects malformed values or repeated clues in any row, column, or 3×3 box.
+- Solves valid puzzles and reports when a consistent solution cannot be found.
+- Generates Easy, Medium, and Hard puzzles, each with a unique solution.
+- Saves solve history, including the original puzzle, result, solution, elapsed time, and a trace of the solver's decisions. The browser version keeps history in browser storage; the desktop version stores it locally.
+
+## How the AI solver works
+
+Sudoku is represented as a **Constraint Satisfaction Problem (CSP)**: each empty cell is a variable, its possible digits are its domain, and row, column, and box rules are constraints. The solver uses:
+
+1. **Minimum Remaining Values (MRV)** to select the empty cell with the fewest legal candidates.
+2. **Forward checking** to detect choices that leave a related cell with no legal value.
+3. **Backtracking** to undo a choice and try another candidate when a dead end is reached.
+
+The saved solve trace makes these choices and backtracks reviewable in the history view.
+
+## Interfaces
+
+- **Web app:** Flask-based browser interface, with responsive layout, editable puzzle grid, solver, generator, and browser-local solve history. Use this version for hosting as a web application.
+- **Desktop app:** Tkinter interface for solving puzzles in a local desktop window.
+
+## Run locally
+
+From the project directory, start the desktop app with `python3 main.py` (Tkinter is required). To run the browser app, install dependencies with `pip install -r requirements.txt`, then start it with `flask --app app run` and open the local address shown in the terminal.
+
+## Project team
+
+**Team name: NULL**
 
 | Team member | ID |
 |---|---|
@@ -13,64 +40,11 @@ Sudoku Studio is a desktop Sudoku solver with a polished Tkinter interface. Ente
 | Anshul Singh | B24CS006 |
 | Ayush Trar | B24ME008 |
 
-The project uses AI search methods:
-- Backtracking
-- Constraint Satisfaction Problem (CSP)
-- Minimum Remaining Values (MRV)
-- Forward Checking
+## Main project files
 
-## What you need
-
-- Python 3
-- Tkinter (used to create the window and Sudoku board)
-
-You do not need to install any extra Python packages.
-
-If you are using Ubuntu and Tkinter is not installed, run:
-
-```bash
-sudo apt update
-sudo apt install python3-tk
-```
-
-## How to run
-
-1. Download and extract the project ZIP file.
-2. Open the extracted folder in VS Code or a terminal.
-3. Run this command on Windows:
-
-```bash
-python main.py
-```
-
-On Ubuntu or Linux, run:
-
-```bash
-python3 main.py
-```
-
-## How to use the program
-
-1. The example puzzle is loaded when the program opens. Edit the grid directly, or click **Clear** to start with an empty board.
-2. Enter digits from 1 to 9; leave unknown cells blank. Repeated clues in a row, column, or 3×3 box are rejected when you solve or generate.
-3. Click **Solve puzzle** to solve your clues. The original clues remain highlighted in blue.
-4. Choose Easy, Medium, or Hard, then click **Generate** for a random puzzle with a unique solution.
-5. Click **Example** to restore the sample puzzle or **Clear** to empty the board.
-6. Click **View solve history** to review previous attempts, starting puzzles, results, solving times, solutions, and the algorithm's step-by-step MRV, candidate, forward-checking, and backtracking decisions. Select an entry to load its starting puzzle back onto the board.
-
-Solve history is stored locally in `~/.sudoku_studio/solve_history.json` (up to 200 attempts). Use **Clear history** in the history window to remove it. Older saved attempts from before step tracing was added remain viewable, but need to be solved again to create a step trace.
-
-If the clues are valid but inconsistent, the program displays a no-solution message.
-
-## Project files
-
-- `main.py` contains the Sudoku window and buttons.
-- `solver.py` contains the code that solves the puzzle.
-- `report.md` contains the project report.
-- The project uses only Python's standard library; Tkinter must be installed for the desktop UI.
-
-## How the solver works
-
-The solver looks for an empty cell and finds the numbers that can legally fit there. MRV chooses the empty cell with the fewest possible numbers. The solver tries a value and uses forward checking to see whether that choice creates a problem. If it does, backtracking removes the value and tries another one.
-
-This process continues until the puzzle is solved or the program has tried all possible choices.
+- `solver.py` — Sudoku validation, CSP search, puzzle generation, and trace collection.
+- `app.py` — Flask web application and JSON endpoints.
+- `templates/` and `static/` — Browser interface and styling.
+- `main.py` — Tkinter desktop application.
+- `history_store.py` — Local history persistence for the desktop app.
+- `report.md` — Project report.

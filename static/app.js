@@ -166,7 +166,7 @@ function setBusy(busy) {
   document.querySelector("#difficulty").disabled = busy;
   document.querySelector("#example-button").disabled = busy;
   document.querySelector("#clear-button").disabled = busy;
-  solveButton.textContent = busy ? "Solving…" : "✦  Solve puzzle";
+  solveButton.textContent = busy ? "Solving…" : "Solve puzzle";
 }
 
 async function generatePuzzle() {
@@ -200,13 +200,22 @@ function renderGrid(puzzle) {
 }
 
 function selectHistory(index) {
-  const history = getHistory();
-  const record = history[index];
+  const record = getHistory()[index];
   if (!record) return;
   selectedHistoryIndex = index;
   [...historyListElement.children].forEach((item, itemIndex) => item.classList.toggle("selected", itemIndex === index));
   loadHistoryButton.disabled = !Array.isArray(record.puzzle);
   historyDetailElement.replaceChildren();
+  historyDetailElement.scrollTop = 0;
+
+  const steps = Array.isArray(record.steps) ? record.steps : [];
+  const backtracks = steps.filter((step) => step.startsWith("Backtrack:")).length;
+  const guesses = steps.filter((step) => step.startsWith("Try ")).length;
+  const mrvSelections = steps.filter((step) => step.startsWith("MRV selected")).length;
+  const forwardCheckFailures = steps.filter((step) => step.startsWith("Forward checking failed")).length;
+  const filledCells = record.solution
+    ? record.solution.flat().filter(Boolean).length - (record.puzzle?.flat().filter(Boolean).length || 0)
+    : 0;
 
   const meta = document.createElement("div");
   meta.className = "detail-meta";
@@ -224,32 +233,54 @@ function selectHistory(index) {
   meta.append(timePill);
   historyDetailElement.append(meta);
 
+  const statistics = document.createElement("div");
+  statistics.className = "solve-statistics";
+  [
+    ["Total steps", String(steps.length)],
+    ["Backtracks", String(backtracks)],
+    ["Value trials", String(guesses)],
+    ["MRV selections", String(mrvSelections)],
+    ["Forward-check failures", String(forwardCheckFailures)],
+    ["Cells filled", String(filledCells)],
+  ].forEach(([label, value]) => {
+    const tile = document.createElement("div");
+    tile.className = "stat-tile";
+    const number = document.createElement("strong");
+    number.textContent = value;
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    tile.append(number, caption);
+    statistics.append(tile);
+  });
+  historyDetailElement.append(statistics);
+
   appendHistorySection(historyDetailElement, "STARTING PUZZLE", renderGrid(record.puzzle), "history-grid");
   if (record.solution) appendHistorySection(historyDetailElement, "SOLUTION", renderGrid(record.solution), "history-grid");
-
   const title = document.createElement("h3");
   title.className = "history-section-title";
-  title.textContent = `ALGORITHM STEPS${record.steps?.length ? ` · ${record.steps.length}` : ""}`;
+  title.textContent = `ALGORITHM STEPS${steps.length ? ` · ${steps.length}` : ""}`;
   historyDetailElement.append(title);
-  if (Array.isArray(record.steps) && record.steps.length) {
-    const list = document.createElement("ol");
-    list.className = "step-list";
-    record.steps.forEach((step, stepIndex) => {
-      const item = document.createElement("li");
-      const number = document.createElement("span");
-      number.textContent = String(stepIndex + 1).padStart(3, "0");
-      const description = document.createElement("div");
-      description.textContent = step;
-      item.append(number, description);
-      list.append(item);
-    });
-    historyDetailElement.append(list);
-  } else {
+
+  if (!steps.length) {
     const note = document.createElement("p");
     note.className = "history-empty-note";
     note.textContent = "No step trace was saved for this attempt.";
     historyDetailElement.append(note);
+    return;
   }
+
+  const list = document.createElement("ol");
+  list.className = "step-list";
+  steps.forEach((step, stepIndex) => {
+    const item = document.createElement("li");
+    const number = document.createElement("span");
+    number.textContent = String(stepIndex + 1).padStart(3, "0");
+    const description = document.createElement("div");
+    description.textContent = step;
+    item.append(number, description);
+    list.append(item);
+  });
+  historyDetailElement.append(list);
 }
 
 function appendHistorySection(parent, label, value, className) {
@@ -272,11 +303,9 @@ function renderHistory() {
   if (!history.length) {
     const empty = document.createElement("div");
     empty.className = "empty-detail history-empty";
-    const mark = document.createElement("span");
-    mark.textContent = "◷";
     const note = document.createElement("p");
     note.textContent = "No saved attempts yet. Solve a puzzle and it will appear here with its algorithm steps.";
-    empty.append(mark, note);
+    empty.append(note);
     historyListElement.append(empty);
     historyDetailElement.replaceChildren();
     const hint = document.createElement("div");
