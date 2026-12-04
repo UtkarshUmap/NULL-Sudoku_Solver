@@ -2,6 +2,28 @@ import random
 
 SIZE = 9
 DIGITS = set(range(1, SIZE + 1))
+CELLS = [(row, col) for row in range(SIZE) for col in range(SIZE)]
+
+
+def _build_peers():
+    """Map each cell to the other cells constrained to have a different value."""
+    peers = {}
+    for row, col in CELLS:
+        box_row = (row // 3) * 3
+        box_col = (col // 3) * 3
+        peers[(row, col)] = (
+            {(row, other_col) for other_col in range(SIZE)}
+            | {(other_row, col) for other_row in range(SIZE)}
+            | {
+                (other_row, other_col)
+                for other_row in range(box_row, box_row + 3)
+                for other_col in range(box_col, box_col + 3)
+            }
+        ) - {(row, col)}
+    return peers
+
+
+PEERS = _build_peers()
 
 
 def get_candidates(grid, row, col):
@@ -19,7 +41,7 @@ def get_candidates(grid, row, col):
     return DIGITS - used
 
 
-def find_mrv_cell(grid):
+def find_mrv_cell(grid, domains=None):
     """Choose an empty cell with the fewest legal candidates."""
     best = None
     best_candidates = None
@@ -27,7 +49,11 @@ def find_mrv_cell(grid):
     for row in range(SIZE):
         for col in range(SIZE):
             if grid[row][col] == 0:
-                candidates = get_candidates(grid, row, col)
+                candidates = (
+                    domains[(row, col)]
+                    if domains is not None
+                    else get_candidates(grid, row, col)
+                )
                 if not candidates:
                     return row, col, set()
                 if best is None or len(candidates) < len(best_candidates):
@@ -41,26 +67,81 @@ def find_mrv_cell(grid):
     return best[0], best[1], best_candidates
 
 
-def forward_check(grid, row, col):
-    """Reject an assignment if it leaves a peer with no candidates."""
-    affected = set()
-    affected.update((row, c) for c in range(SIZE) if grid[row][c] == 0)
-    affected.update((r, col) for r in range(SIZE) if grid[r][col] == 0)
+def enforce_arc_consistency(grid, trace=None):
+    """Run AC-3 over Sudoku's pairwise not-equal constraints.
 
-    box_row = (row // 3) * 3
-    box_col = (col // 3) * 3
-    affected.update(
-        (r, c)
-        for r in range(box_row, box_row + 3)
-        for c in range(box_col, box_col + 3)
-        if grid[r][c] == 0
-    )
+    Return the remaining candidate domain for each cell, or ``None`` if a
+    domain becomes empty. This function expects a structurally valid grid.
+    """
+    domains = {}
+    for row, col in CELLS:
+        value = grid[row][col]
+        domains[(row, col)] = (
+            {value} if value else get_candidates(grid, row, col)
+        )
+    for cell, candidates in domains.items():
+        if not candidates:
+            if trace is not None:
+                row, col = cell
+                trace.append(
+                    f"AC-3 contradiction: row {row + 1}, column {col + 1} has no candidates."
+                )
+            return None
 
-    return all(get_candidates(grid, r, c) for r, c in affected)
+    queue = [(cell, peer) for cell in CELLS for peer in PEERS[cell]]
+    while queue:
+        cell, peer = queue.pop()
+        peer_domain = domains[peer]
+        revised = {
+            value
+            for value in domains[cell]
+            if any(value != peer_value for peer_value in peer_domain)
+        }
+        if revised == domains[cell]:
+            continue
+
+        removed = domains[cell] - revised
+        domains[cell] = revised
+        row, col = cell
+        peer_row, peer_col = peer
+        if trace is not None:
+            removed_text = ", ".join(str(value) for value in sorted(removed))
+            trace.append(
+                f"AC-3 removed {removed_text} from row {row + 1}, column {col + 1}; "
+                f"no supporting value remains in peer row {peer_row + 1}, "
+                f"column {peer_col + 1}."
+            )
+        if not revised:
+            if trace is not None:
+                trace.append(
+                    f"AC-3 contradiction: row {row + 1}, column {col + 1} "
+                    "has no candidates."
+                )
+            return None
+
+        queue.extend((other_peer, cell) for other_peer in PEERS[cell] if other_peer != peer)
+
+    return domains
 
 
 def _search(grid, randomize=False, trace=None):
-    choice = find_mrv_cell(grid)
+    domains = enforce_arc_consistency(grid, trace)
+    if domains is None:
+        return False
+
+    forced_cells = []
+    for row, col in CELLS:
+        if grid[row][col] == 0 and len(domains[(row, col)]) == 1:
+            value = next(iter(domains[(row, col)]))
+            grid[row][col] = value
+            forced_cells.append((row, col))
+            if trace is not None:
+                trace.append(
+                    f"AC-3 propagation: row {row + 1}, column {col + 1} "
+                    f"has only candidate {value}."
+                )
+
+    choice = find_mrv_cell(grid, domains)
     if choice is None:
         if trace is not None:
             trace.append("Puzzle complete: every cell is filled without conflicts.")
@@ -89,19 +170,15 @@ def _search(grid, randomize=False, trace=None):
         if trace is not None:
             trace.append(f"Try {value} at row {row + 1}, column {col + 1}.")
         grid[row][col] = value
-        if not forward_check(grid, row, col):
-            if trace is not None:
-                trace.append(
-                    f"Forward checking failed for {value} at row {row + 1}, "
-                    f"column {col + 1}; a peer has no legal candidates."
-                )
-        elif _search(grid, randomize, trace):
+        if _search(grid, randomize, trace):
             return True
 
         grid[row][col] = 0
         if trace is not None:
             trace.append(f"Backtrack: remove {value} from row {row + 1}, column {col + 1}.")
 
+    for forced_row, forced_col in forced_cells:
+        grid[forced_row][forced_col] = 0
     return False
 
 
@@ -115,7 +192,11 @@ def solve_sudoku(grid, trace=None):
 
 
 def _count_solutions(grid, limit):
-    choice = find_mrv_cell(grid)
+    domains = enforce_arc_consistency(grid)
+    if domains is None:
+        return 0
+
+    choice = find_mrv_cell(grid, domains)
     if choice is None:
         return 1
 

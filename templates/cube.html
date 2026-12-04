@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d1a">
+  <title>Cube Lab — Sudoku Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='cube.css', v='20261204f') }}">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="{{ url_for('static', filename='cube.js', v='20261204f') }}"></script>
+</head>
+<body>
+  <div class="cube-shell">
+    <header class="cube-topbar">
+      <a class="cube-brand" href="/" aria-label="Sudoku Studio classic solver">
+        <span class="brand-mark">S</span>
+        <span>Sudoku<span class="brand-muted">Studio</span></span>
+      </a>
+      <div class="topbar-links">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>3D CONSTRAINT LAB</span>
+        <a href="/">Classic 2D solver <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main>
+      <section class="cube-heading">
+        <div>
+          <p class="eyebrow">729 CELLS · 486 ALL-DIFFERENT GROUPS</p>
+          <h1>Think in <span>three dimensions.</span></h1>
+          <p>Explore the 9×9×9 cube, inspect line-and-box constraints, and replay solver propagation one step at a time.</p>
+        </div>
+        <div class="mode-badge">
+          <span class="mode-icon" aria-hidden="true">✳</span>
+          <div>
+            <strong>3D Sudoku Lab</strong>
+            <small>Interactive constraint &amp; research studio</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="lab-layout" aria-label="3D Sudoku cube lab">
+        <section class="viewport-card">
+          <div class="viewport-header">
+            <div>
+              <span class="eyebrow">CUBE VIEWPORT</span>
+              <h2>Constraint space</h2>
+            </div>
+            <div class="viewport-tags">
+              <span id="renderer-badge" class="tag tag-cyan">INITIALIZING</span>
+              <span id="cell-count" class="tag">729 CELLS</span>
+              <button id="reset-camera" class="viewport-reset-btn" type="button" title="Reset 3D camera angle">Reset view</button>
+            </div>
+          </div>
+
+          <div class="viewport-stage" id="viewport-stage">
+            <canvas id="cube-canvas" aria-label="Rotatable 3D Sudoku cube"></canvas>
+            <div class="viewport-hint"><span>DRAG</span> rotate <i></i><span>SCROLL</span> zoom <i></i><span>CLICK</span> select cell</div>
+            <div class="webgl-fallback" id="webgl-fallback" hidden>
+              3D rendering could not start in this browser. Switch to the Flat 2D slice view on the right.
+            </div>
+          </div>
+
+          <div class="flat-panel" id="flat-panel" hidden>
+            <div class="flat-heading">
+              <div>
+                <span class="eyebrow">ORTHOGRAPHIC SLICE</span>
+                <h3 id="flat-title">Z layer 5 · XY plane</h3>
+              </div>
+              <span class="flat-key"><i></i> clue <i class="solved-key"></i> replayed</span>
+            </div>
+            <div id="flat-grid" class="flat-grid" role="grid" aria-label="Selected Sudoku slice"></div>
+          </div>
+
+          <div class="layers-panel" id="layers-panel" hidden>
+            <div class="layers-heading">
+              <div>
+                <span class="eyebrow">FULL LATTICE X-RAY</span>
+                <h3 id="layers-title">All 9 Z layers · XY planes</h3>
+              </div>
+              <span class="flat-key"><i></i> clue <i class="solved-key"></i> replayed</span>
+            </div>
+            <div id="layers-grid" class="layers-grid" aria-label="All 9 Sudoku cube layers"></div>
+          </div>
+
+          <div class="viewport-footer">
+            <div class="legend-group">
+              <span class="legend-item"><i class="legend-clue"></i> clue</span>
+              <span class="legend-item"><i class="legend-replayed"></i> solved</span>
+              <span class="legend-item"><i class="legend-empty"></i> unknown</span>
+              <span class="legend-item"><i class="legend-selected"></i> selected / line</span>
+              <span class="legend-item"><i class="legend-box"></i> box peer</span>
+            </div>
+            <span id="viewport-message">Hover or click a cell to inspect its constraints</span>
+          </div>
+        </section>
+
+        <aside class="control-column">
+          <section class="control-card slice-card">
+            <div class="card-title">
+              <div>
+                <span class="eyebrow">NAVIGATE</span>
+                <h2>Slice controls</h2>
+              </div>
+              <span class="card-icon" aria-hidden="true">⌗</span>
+            </div>
+
+            <label class="axis-select-label" for="slice-axis">Active slice plane</label>
+            <div class="axis-row">
+              <select id="slice-axis" class="axis-select">
+                <option value="z">Z · XY layer</option>
+                <option value="y">Y · XZ layer</option>
+                <option value="x">X · YZ layer</option>
+              </select>
+              <div class="layer-stepper" aria-label="Step active slice layer">
+                <button id="layer-prev" class="layer-step-btn" type="button" title="Previous layer">‹</button>
+                <button id="layer-next" class="layer-step-btn" type="button" title="Next layer">›</button>
+              </div>
+            </div>
+
+            <div class="slider-stack">
+              <label class="axis-slider" for="x-slider">
+                <span class="axis-name"><b class="axis-x">X</b><span>Vertical plane</span></span>
+                <output id="x-value">5</output>
+                <input id="x-slider" type="range" min="1" max="9" value="5">
+              </label>
+              <label class="axis-slider" for="y-slider">
+                <span class="axis-name"><b class="axis-y">Y</b><span>Depth plane</span></span>
+                <output id="y-value">5</output>
+                <input id="y-slider" type="range" min="1" max="9" value="5">
+              </label>
+              <label class="axis-slider" for="z-slider">
+                <span class="axis-name"><b class="axis-z">Z</b><span>Horizontal plane</span></span>
+                <output id="z-value">5</output>
+                <input id="z-slider" type="range" min="1" max="9" value="5">
+              </label>
+            </div>
+
+            <div class="view-modes" role="group" aria-label="Slice display mode">
+              <button type="button" data-mode="context" class="mode-button active">Cube</button>
+              <button type="button" data-mode="peel" class="mode-button" title="Cut away front layers to inspect interior">Peel</button>
+              <button type="button" data-mode="ghost" class="mode-button">Ghost</button>
+              <button type="button" data-mode="isolate" class="mode-button">Isolate</button>
+              <button type="button" data-mode="layers" class="mode-button" title="See all 9 layers at once">All 9</button>
+              <button type="button" data-mode="flat" class="mode-button">Flat 2D</button>
+            </div>
+
+            <div class="explode-row">
+              <div>
+                <strong>Exploded lattice</strong>
+                <option value="all">All axes (3D gap)</option>
+                <option value="x">X axis</option>
+                <option value="y">Y axis</option>
+                <option value="z">Z axis</option>
+              </select>
+            </div>
+          </section>
+
+          <section class="control-card entry-card">
+            <div class="card-title">
+              <div>
+                <span class="eyebrow">PUZZLE SETUP</span>
+                <h2>Enter a clue</h2>
+              </div>
+              <span class="card-icon" aria-hidden="true">＋</span>
+            </div>
+            <p class="inspect-copy">Click any cell or layer square to select it, then choose a digit and press Set clue. You can also type a digit (1–9) while a cell is focused; Backspace removes its clue. Use X, Y, or Z with All 9 to inspect every slab.</p>
+            <div class="coordinate-fields">
+              <label>X<input id="entry-x" type="number" min="1" max="9" value="5" inputmode="numeric"></label>
+              <label>Y<input id="entry-y" type="number" min="1" max="9" value="5" inputmode="numeric"></label>
+              <label>Z<input id="entry-z" type="number" min="1" max="9" value="5" inputmode="numeric"></label>
+              <label>Digit
+                <select id="entry-digit">
+                  <option value="">—</option>
+                  <option>1</option><option>2</option><option>3</option>
+                  <option>4</option><option>5</option><option>6</option>
+                  <option>7</option><option>8</option><option>9</option>
+                </select>
+              </label>
+            </div>
+            <div class="entry-actions">
+              <button id="set-clue" class="entry-primary" type="button">Set clue</button>
+              <button id="remove-clue" class="entry-secondary" type="button">Remove clue</button>
+              <button id="reset-sample" class="entry-secondary" type="button" title="Reload the sample puzzle">Sample</button>
+            </div>
+            <p id="entry-status" class="entry-status" aria-live="polite">Select a cell or set coordinates to begin.</p>
+          </section>
+
+          <section class="control-card inspect-card">
+            <div class="card-title">
+              <div>
+                <span class="eyebrow">CELL INSPECTOR</span>
+                <h2 id="inspect-title">No cell selected</h2>
+              </div>
+              <span class="peer-count" id="peer-count">36 peers</span>
+            </div>
+            <p class="inspect-copy" id="inspect-copy">Hover or click a cube to inspect its 3 lines, 3 boxes, and legal candidates.</p>
+            <div class="constraint-chips">
+              <span><i class="chip-line"></i>3 lines</span>
+              <span><i class="chip-box"></i>3 boxes</span>
+            </div>
+            <div class="candidate-wrap">
+              <span class="candidate-label">REMAINING CANDIDATES</span>
+              <div id="candidate-list" class="candidate-list">
+                <span class="candidate-empty">Select an empty cell</span>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="playback-card">
+        <div class="playback-top">
+          <div>
+            <span class="eyebrow">RECORDED EVENT STREAM</span>
+            <h2>Watch the solver think</h2>
+            <p>Generate a unique puzzle or solve the active cube with AC-3 + MRV, then step through every deduction.</p>
+          </div>
+          <div class="playback-actions">
+            <label class="generate-control" for="generation-difficulty">
+              <select id="generation-difficulty" aria-label="Generated puzzle difficulty">
+                <option value="easy">Easy (80 blanks)</option>
+                <option value="medium" selected>Medium (160 blanks)</option>
+                <option value="hard">Hard (240 blanks)</option>
+              </select>
+            </label>
+            <button id="generate-cube" class="solve-cube-button" type="button">Generate puzzle</button>
+            <label class="generate-control solve-algorithm-control" for="solve-algorithm">
+              <select id="solve-algorithm" aria-label="Choose solving algorithm">
+                <option value="ac3_mrv">AC-3 + MRV</option>
+                <option value="forward_checking">Forward checking + MRV/LCV</option>
+                <option value="alldifferent_gac">AllDifferent GAC + MRV</option>
+                <option value="dlx">Dancing Links (Algorithm X)</option>
+              </select>
+            </label>
+            <button id="solve-cube" class="solve-cube-button primary-solve" type="button">Solve with selected algorithm</button>
+            <div class="stream-status">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="stream-label">SAMPLE RUN · READY</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="timeline-row">
+          <span id="event-current">000</span>
+          <input id="timeline" type="range" min="0" max="0" value="0" aria-label="Solver event timeline">
+          <span id="event-total">000</span>
+        </div>
+
+        <div class="playback-controls">
+          <div class="transport">
+            <button id="step-start" type="button" aria-label="Jump to start" title="Jump to start">⏮</button>
+            <button id="step-back" type="button" aria-label="Previous event" title="Previous event">◀</button>
+            <button id="play-toggle" class="play-button" type="button" aria-label="Play replay">▶</button>
+            <button id="step-forward" type="button" aria-label="Next event" title="Next event">▶</button>
+            <button id="step-end" type="button" aria-label="Jump to end" title="Jump to end">⏭</button>
+          </div>
+          <div class="event-readout">
+            <span class="event-marker" aria-hidden="true"></span>
+            <span id="event-description">Sample solution loaded. Press play or step through the recorded placements.</span>
+          </div>
+          <label class="speed-control" for="play-speed">
+            SPEED
+            <select id="play-speed">
+              <option value="1000">1×</option>
+              <option value="500">2×</option>
+              <option value="200" selected>5×</option>
+              <option value="80">12×</option>
+              <option value="40">25×</option>
+              <option value="16">50×</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="research-card" aria-labelledby="research-title">
+        <div class="research-header">
+          <div>
+            <span class="eyebrow">RESEARCH MODE</span>
+            <h2 id="research-title">Compare solving algorithms</h2>
+            <p>Benchmark four exact solvers on the same clues, with warm-ups and interleaved timed trials.</p>
+          </div>
+          <div class="research-actions">
+            <button id="compare-algorithms" class="compare-button" type="button">Compare this puzzle</button>
+            <button id="benchmark-suite" class="compare-button secondary-compare" type="button">Run easy / medium / hard suite</button>
+          </div>
+        </div>
+        <p id="comparison-status" class="comparison-status" role="status" aria-live="polite">
+          Generate or enter a puzzle, then run a comparison. Results are specific to this puzzle and machine.
+        </p>
+        <div class="comparison-table-wrap">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>Median ms (min–max)</th>
+                <th>Speed vs AC-3</th>
+                <th>Search nodes</th>
+                <th>Decisions</th>
+                <th>Backtracks</th>
+                <th>Values pruned*</th>
+                <th>Correct</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-results">
+              <tr><td colspan="8" class="comparison-empty">No benchmark has been run yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="comparison-note" class="comparison-note">
+          AC-3 + MRV is the baseline. Five interleaved runs after one warm-up; range shown beside the median. *Candidate pruning is not applicable to DLX. Search counters have solver-specific definitions.
+        </p>
+      </section>
+
+      <section class="footnote">
+        <span class="footnote-icon" aria-hidden="true">i</span>
+        <p>
+          <strong>Unique puzzle generation:</strong> Easy, medium, and hard target 80, 160, and 240 empty cells. A clue is removed only when the remaining cube still has exactly one solution. Enter clues by selecting a cell or setting X/Y/Z directly; the viewer reveals solution digits only as replay reaches them.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Sudoku Studio · Cube Lab</span>
+      <span>Drag to rotate · scroll to zoom · click to select · step to replay</span>
+    </footer>
+  </div>
+</body>
+</html>

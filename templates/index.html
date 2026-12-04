@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='20261204c') }}">
+  <script src="{{ url_for('static', filename='app.js', v='20261204c') }}" defer></script>
 </head>
 <body>
   <div class="page-shell">
@@ -17,7 +17,7 @@
       <a class="brand" href="/" aria-label="Sudoku Studio home">
         <span>Sudoku<span class="brand-light">Studio</span></span>
       </a>
-      <div class="topbar-right"><span>AI-powered solver</span></div>
+      <div class="topbar-right"><span>AI-powered solver</span><a class="cube-lab-link" href="/cube">Explore 3D Cube Lab ↗</a></div>
     </header>
 
     <main>
@@ -27,8 +27,8 @@
           <h1>Your next Sudoku,<br><span>solved beautifully.</span></h1>
           <p class="hero-copy">Enter a puzzle, let the solver work it out, and follow every decision along the way.</p>
         </div>
-        <div class="hero-badge" aria-label="Uses CSP with backtracking">
-          <span><strong>Constraint search</strong><small>MRV · Forward checking</small></span>
+        <div class="hero-badge" aria-label="Uses CSP with AC-3 and backtracking">
+          <span><strong>Constraint search</strong><small>AC-3 · MRV</small></span>
         </div>
       </section>
 
@@ -70,9 +70,9 @@
             <p class="eyebrow">HOW IT THINKS</p>
             <h2>Smart steps, not guesswork.</h2>
             <ol class="algorithm-list">
-              <li><span>01</span><div><strong>MRV selection</strong><small>Choose the most constrained cell first.</small></div></li>
-              <li><span>02</span><div><strong>Forward checking</strong><small>Catch impossible choices early.</small></div></li>
-              <li><span>03</span><div><strong>Backtracking</strong><small>Undo a choice and try the next candidate.</small></div></li>
+              <li><span>01</span><div><strong>AC-3 propagation</strong><small>Remove candidates with no support in a peer cell.</small></div></li>
+              <li><span>02</span><div><strong>MRV selection</strong><small>Choose the most constrained remaining cell.</small></div></li>
+              <li><span>03</span><div><strong>Backtracking</strong><small>Undo a choice and propagate again if needed.</small></div></li>
             </ol>
           </section>
           <div class="team-note"><span>AI GROUP PROJECT</span><strong>Team NULL</strong></div>

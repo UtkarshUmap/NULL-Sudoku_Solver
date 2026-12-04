@@ -118,7 +118,7 @@ function saveHistory(record) {
 
 async function solveCurrentPuzzle() {
   const puzzle = readBoard();
-  setStatus("Checking clues and solving with MRV + forward checking…", "loading");
+  setStatus("Checking clues and solving with AC-3 + MRV…", "loading");
   setBusy(true);
   const started = performance.now();
   try {
@@ -212,7 +212,7 @@ function selectHistory(index) {
   const backtracks = steps.filter((step) => step.startsWith("Backtrack:")).length;
   const guesses = steps.filter((step) => step.startsWith("Try ")).length;
   const mrvSelections = steps.filter((step) => step.startsWith("MRV selected")).length;
-  const forwardCheckFailures = steps.filter((step) => step.startsWith("Forward checking failed")).length;
+  const arcConsistencyPrunings = steps.filter((step) => step.startsWith("AC-3 removed")).length;
   const filledCells = record.solution
     ? record.solution.flat().filter(Boolean).length - (record.puzzle?.flat().filter(Boolean).length || 0)
     : 0;
@@ -240,7 +240,7 @@ function selectHistory(index) {
     ["Backtracks", String(backtracks)],
     ["Value trials", String(guesses)],
     ["MRV selections", String(mrvSelections)],
-    ["Forward-check failures", String(forwardCheckFailures)],
+    ["AC-3 pruning events", String(arcConsistencyPrunings)],
     ["Cells filled", String(filledCells)],
   ].forEach(([label, value]) => {
     const tile = document.createElement("div");

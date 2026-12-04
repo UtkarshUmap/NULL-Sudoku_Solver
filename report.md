@@ -46,25 +46,19 @@ In the program, the number `0` is used to represent an empty cell.
 
 ## 5. Algorithms Used
 
-### Backtracking
+### AC-3 Arc Consistency
 
-The program selects an empty cell and tries a number that follows the Sudoku rules. It then moves to another empty cell and repeats the process.
+Each pair of cells that share a row, column, or 3×3 box has a not-equal constraint. AC-3 processes these arcs and removes a candidate from one cell when the peer has no different supporting value.
 
-If a number leads to a situation where the puzzle cannot continue, the program removes that number and tries a different one. This is called backtracking.
+If a domain becomes empty, that search path is impossible. When a domain becomes a singleton, the value is propagated as a forced assignment. AC-3 runs again after each search choice; if propagation cannot solve the puzzle, MRV selects a cell and backtracking tries its remaining candidates.
 
 ### Minimum Remaining Values (MRV)
 
-MRV is used to decide which empty cell should be selected next.
+When AC-3 cannot finish the puzzle, MRV chooses the empty cell with the fewest remaining candidates. This fail-first strategy focuses on the most restricted cell and can expose a contradiction sooner. For example, a cell with two candidates is selected before one with five.
 
-The program checks the possible numbers for empty cells and selects the cell with the fewest choices. This helps the solver work on the most restricted cells first.
+### Backtracking
 
-For example, if one cell has two possible numbers and another has five, MRV selects the cell with two choices.
-
-### Forward Checking
-
-After placing a number, the program checks the empty cells in the same row, column and 3×3 box.
-
-If any affected cell has no possible number left, the current choice is not useful. The program removes that choice and tries another one.
+The solver tries a candidate for the selected cell and runs AC-3 again. If propagation finds a contradiction, the assignment is undone and the next candidate is tried. This repeated choice-and-undo process is called backtracking.
 
 ## 6. Working of the Project
 
@@ -82,7 +76,7 @@ It also checks the entered puzzle for repeated numbers before calling the solver
 
 ### `solver.py`
 
-This file contains the main solving logic. It finds possible numbers for empty cells, selects a cell using MRV, checks the result using forward checking and uses backtracking when a choice does not work.
+This file contains the main solving logic. It builds candidate domains, enforces arc consistency with AC-3, selects a cell using MRV, and uses backtracking when a choice does not work.
 
 ## 7. How to Run the Project
 
@@ -118,10 +112,10 @@ Let `N` be the number of empty cells.
 - **Worst-case time complexity:** `O(9^N)`. In the worst case, each empty cell may have up to nine possible values.
 - **Auxiliary space complexity:** `O(N)` for the recursive calls.
 
-MRV and forward checking reduce unnecessary searching in many puzzles, but the worst-case time complexity is still exponential.
+AC-3 adds polynomial domain-propagation work at each search node, while MRV and propagation can reduce the search tree. The worst-case search time remains exponential.
 
 ## 10. Conclusion
 
-This project shows how a Sudoku puzzle can be solved using Artificial Intelligence techniques. Backtracking tries different possible values, MRV helps choose a better empty cell, and forward checking helps detect wrong choices early.
+This project shows how a Sudoku puzzle can be solved using Artificial Intelligence techniques. AC-3 propagates Sudoku constraints, MRV helps choose a better empty cell, and backtracking tries alternatives when propagation cannot decide the solution.
 
 The Tkinter interface makes it possible to enter a Sudoku puzzle and solve it without using the terminal. Through this project, I learned how CSP and search techniques can be used to solve a practical problem.

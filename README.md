@@ -2,6 +2,8 @@
 
 Sudoku Studio is an AI-powered Sudoku application for entering, solving, and generating 9×9 puzzles. It provides both a desktop interface and a browser-based interface, using the same Python solver underneath.
 
+The browser app also includes a **3D Sudoku Cube Lab** at `/cube`, modeling 729 cells with 243 line and 243 planar-box constraints.
+
 ## What the project does
 
 - Lets users enter their own Sudoku clues, load an example, or generate a random puzzle.
@@ -14,8 +16,8 @@ Sudoku Studio is an AI-powered Sudoku application for entering, solving, and gen
 
 Sudoku is represented as a **Constraint Satisfaction Problem (CSP)**: each empty cell is a variable, its possible digits are its domain, and row, column, and box rules are constraints. The solver uses:
 
-1. **Minimum Remaining Values (MRV)** to select the empty cell with the fewest legal candidates.
-2. **Forward checking** to detect choices that leave a related cell with no legal value.
+1. **AC-3 arc consistency** to repeatedly prune candidates that have no supporting value in a row, column, or box peer. Singleton domains are propagated as forced assignments.
+2. **Minimum Remaining Values (MRV)** to select the empty cell with the fewest remaining candidates when propagation cannot finish the puzzle.
 3. **Backtracking** to undo a choice and try another candidate when a dead end is reached.
 
 The saved solve trace makes these choices and backtracks reviewable in the history view.
@@ -24,6 +26,11 @@ The saved solve trace makes these choices and backtracks reviewable in the histo
 
 - **Web app:** Flask-based browser interface, with responsive layout, editable puzzle grid, solver, generator, and browser-local solve history. Use this version for hosting as a web application.
 - **Desktop app:** Tkinter interface for solving puzzles in a local desktop window.
+- **3D Cube Lab:** Three.js cube viewer with X/Y/Z slices, flat Sudoku layers, peer/candidate inspection, direct coordinate clue entry, uniqueness-checked puzzle generation, recorded solve playback, and a research-mode comparison of four exact solvers.
+
+In the 3D lab, choose **Generate puzzle** and a difficulty, add or remove clues from a selected flat-view cell or by entering X/Y/Z coordinates, then choose **Solve puzzle** to record a replay. Generated difficulties currently target 80, 160, and 240 empty cells; every removed clue is checked to preserve a unique solution.
+
+Use **Compare this puzzle** in Research Mode to benchmark AC-3 + MRV, forward checking + MRV/LCV, matching-based AllDifferent GAC + MRV, and Dancing Links / Algorithm X on the exact same clues. The page warms each solver, interleaves five timed trials, and reports median/range, speed-up against AC-3, search nodes, decisions, backtracks, candidate removals, and solution validity. **Run easy / medium / hard suite** benchmarks the four solvers across a seeded, reproducible three-puzzle set, with one warm-up and three timed trials per puzzle. Search counters have algorithm-specific definitions, so compare them alongside correctness and runtime; results vary by puzzle and machine. These are experimental comparisons, not a claim that one method is universally fastest.
 
 ## Run locally
 
@@ -43,6 +50,7 @@ From the project directory, start the desktop app with `python3 main.py` (Tkinte
 ## Main project files
 
 - `solver.py` — Sudoku validation, CSP search, puzzle generation, and trace collection.
+- `cube_solver.py` — 3D cube constraints, four exact solving approaches, uniqueness counting, and randomized puzzle generation.
 - `app.py` — Flask web application and JSON endpoints.
 - `templates/` and `static/` — Browser interface and styling.
 - `main.py` — Tkinter desktop application.
