@@ -592,7 +592,7 @@ function setPuzzle(nextPuzzle, label = "PUZZLE READY") {
   document.querySelector("#timeline").value = "0";
   document.querySelector("#event-current").textContent = "000";
   document.querySelector("#event-total").textContent = "000";
-  document.querySelector("#event-description").textContent = "Puzzle ready. Solve it to record candidate pruning and placements for replay.";
+  document.querySelector("#event-description").textContent = "Puzzle ready. Choose a solver to record its candidate pruning and placements for replay.";
   document.querySelector("#stream-label").textContent = label;
   inspectCell(null);
   document.querySelector("#entry-status").textContent = "Select a cell or set coordinates to begin.";
@@ -711,7 +711,7 @@ async function generateCube() {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Could not generate a puzzle.");
     setPuzzle(result.puzzle, `${difficulty.toUpperCase()} · UNIQUE · ${result.blanks} BLANKS`);
-    document.querySelector("#event-description").textContent = `Generated a unique ${difficulty} puzzle with ${result.blanks} empty cells. Add clues or press Solve with AC-3.`;
+    document.querySelector("#event-description").textContent = `Generated a unique ${difficulty} puzzle with ${result.blanks} empty cells. Add clues or choose any solver to solve it.`;
   } catch (error) {
     document.querySelector("#stream-label").textContent = "GENERATION FAILED";
     document.querySelector("#event-description").textContent = error.message || "Could not reach the puzzle generator.";
